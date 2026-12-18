@@ -1,0 +1,54 @@
+import express from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { rateLimit } from 'express-rate-limit';
+import { apiDocs } from './shared/apiDocs.js';
+import { requireAuth } from './shared/requireAuth.js';
+import { apiModules } from './modules/index.js';
+import { createAppLogger } from './shared/logger.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { healthRoutes } from './modules/health/health.routes.js';
+import { requestId } from './shared/requestId.js';
+import { HttpError, notFound } from './shared/httpError.js';
+import { errorHandler } from './shared/errorHandler.js';
+
+const JSON_BODY_LIMIT = '100kb';
+const API_MAX_REQUESTS = 300;
+const API_WINDOW_MS = 300000;
+
+function logRequest(logger) {
+  return (req, res, next) => {
+    const mulai = Date.now();
+    req.logger = logger;
+    res.on('finish', () => logger.logInfo('request', { requestId: req.requestId, method: req.method, path: req.path, status: res.statusCode, durasiMs: Date.now() - mulai }));
+    next();
+  };
+}
+
+function registerPublicRoutes(app, config) {
+  app.use('/api/docs', apiDocs());
+  app.use('/api/v1', rateLimit({
+    windowMs: API_WINDOW_MS,
+    limit: API_MAX_REQUESTS,
+    handler: (req, res, next) => next(new HttpError(429, 'RATE_LIMITED', 'Terlalu cepat, tunggu sebentar.')),
+  }));
+  app.use('/api/v1/health', healthRoutes(config));
+  app.use('/api/v1/auth', authRoutes(config));
+}
+
+export function createApp({ config, db, mlClient, logger = createAppLogger(config.nodeEnv) }) {
+  const app = express();
+  app.locals.mlClient = mlClient;
+  app.use(helmet());
+  app.set('trust proxy', 1);
+  app.use(requestId);
+  app.use(logRequest(logger));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
+  app.use(cookieParser());
+  registerPublicRoutes(app, config);
+  app.use('/api/v1', requireAuth(config));
+  for (const modul of apiModules) app.use(`/api/v1${modul.path}`, modul.createRoutes(db));
+  app.use((req, res, next) => next(notFound('Alamat tidak ditemukan.')));
+  app.use(errorHandler);
+  return app;
+}

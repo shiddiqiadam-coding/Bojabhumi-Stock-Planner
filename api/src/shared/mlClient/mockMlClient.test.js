@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMockMlClient } from './mockMlClient.js';
+
+const client = createMockMlClient();
+
+describe('mock ML client', () => {
+  it('classifies questions without inventing answers', async () => {
+    expect((await client.classifyQuestion('Siapa presiden Indonesia?')).intent).toBe('luar');
+    expect((await client.askQuestion({ intent: 'luar' })).status).toBe('ditolak');
+    expect((await client.classifyQuestion('Kapan Kedai Purnama pesan lagi?')).intent).toBe('data_bisnis');
+    expect((await client.classifyQuestion('resep rempah pagi berapa gram per sachet')).intent).toBe('data_resep');
+    expect((await client.askQuestion({ intent: 'data_resep' })).jawaban).not.toMatch(/\d/);
+  });
+
+  it('uses the synthetic forecast without changing its results', async () => {
+    const forecast = await client.requestForecast({ orders: [], horizonHari: 30 });
+    expect(forecast.model).toBe('mock');
+    expect(forecast.hasil).toHaveLength(14);
+    expect(forecast.hasil.filter((baris) => baris.status === 'ok')).toHaveLength(13);
+    expect(forecast.hasil.filter((baris) => baris.status === 'data_kurang')).toMatchObject([{ perkiraan: null }]);
+  });
+});
+
+afterEach(() => vi.useRealTimers());
+describe('mock scenarios', () => {
+  it('simulates quota exhaustion and service failure', async () => {
+    const quota = createMockMlClient({ mlMockSkenario: 'kuota-habis', mlTimeoutMs: 100 });
+    await expect(quota.askQuestion({ intent: 'data_produksi' })).rejects.toMatchObject({ status: 429, code: 'AI_QUOTA' });
+    const mati = createMockMlClient({ mlMockSkenario: 'mati', mlTimeoutMs: 100 });
+    await expect(mati.checkHealth()).rejects.toMatchObject({ status: 503, code: 'ML_UNAVAILABLE' });
+  });
+  it('simulates a timeout without network access', async () => {
+    vi.useFakeTimers();
+    const lambat = createMockMlClient({ mlMockSkenario: 'lambat', mlTimeoutMs: 100 });
+    const pending = lambat.askQuestion({ intent: 'data_produksi' });
+    const assertion = expect(pending).rejects.toMatchObject({ status: 504, code: 'AI_TIMEOUT' });
+    await vi.advanceTimersByTimeAsync(100);
+    await assertion;
+  });
+});

@@ -1,0 +1,41 @@
+{
+  "name": "web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "make:feature": "node scripts/make/makeFeature.js",
+    "make:component": "node scripts/make/makeComponent.js",
+    "dev": "vite",
+    "dev:mock": "VITE_MOCK=true vite",
+    "build": "vite build",
+    "test": "vitest run --no-file-parallelism",
+    "lint": "eslint src",
+    "lint:boundaries": "depcruise --config .dependency-cruiser.cjs src",
+    "check": "npm run lint && npm run lint:boundaries && npm test"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.3.5",
+    "@radix-ui/react-slot": "^1.5.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.8",
+    "axios": "^1.22.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.0.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.0.0",
+    "@vitejs/plugin-react": "^4.0.0",
+    "jsdom": "^26.0.0",
+    "msw": "^2.15.0",
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}
