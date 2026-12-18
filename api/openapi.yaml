@@ -113,9 +113,18 @@ paths:
       summary: Daftar produk
       security:
         - session: []
+      parameters:
+        - name: jenis
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - sachet
+              - kiloan
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Daftar produk
           content:
             application/json:
               example:
@@ -129,14 +138,6 @@ paths:
         "400": &a1
           $ref: "#/components/responses/Error"
         "401": *a1
-        "501": &a2
-          description: Fitur ini belum dibuat.
-          content:
-            application/json:
-              example:
-                error:
-                  code: NOT_IMPLEMENTED
-                  message: Fitur ini belum dibuat.
     post:
       summary: Tambah produk
       security:
@@ -147,6 +148,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - id
+                - nama
+                - jenis
+                - harga
             example:
               id: RP
               nama: Raga Prima
@@ -154,16 +160,19 @@ paths:
               harga: 3500
       responses:
         "201":
-          description: Respons setelah fitur selesai
+          description: Produk ditambahkan
           content:
             application/json:
               example:
                 data:
                   id: RP
+                  nama: Raga Prima
+                  jenis: sachet
+                  harga: 3500
+                  aktif: true
         "400": *a1
         "401": *a1
         "409": *a1
-        "501": *a2
   /api/v1/produk/{id}:
     parameters:
       - &a4
@@ -182,19 +191,21 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - alasan
             example:
               harga: 2500
               alasan: Harga baru Januari
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Produk diperbarui
           content:
             application/json:
               example:
                 data: *a3
         "400": *a1
         "401": *a1
-        "501": *a2
+        "404": *a1
   /api/v1/pemesan:
     get:
       summary: Daftar pemesan
@@ -202,7 +213,7 @@ paths:
         - session: []
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Daftar pemesan
           content:
             application/json:
               example:
@@ -212,11 +223,96 @@ paths:
                     nama: Kedai Purnama
                     area: Palembang
                     tipe: mitra
-                    tujuanOngkirId: 31555
                     aktif: true
+        "401": *a1
+    post:
+      summary: Tambah pemesan
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - kode
+                - nama
+                - area
+                - tipe
+            example:
+              kode: "2099"
+              nama: Kedai Uji
+              area: Surabaya
+              tipe: mitra
+      responses:
+        "201":
+          description: Pemesan ditambahkan
+          content:
+            application/json:
+              example:
+                data:
+                  id: …uuid
+                  kode: "2099"
+                  nama: Kedai Uji
+                  area: Surabaya
+                  tipe: mitra
+                  aktif: true
         "400": *a1
         "401": *a1
-        "501": *a2
+        "409": *a1
+  /api/v1/pemesan/{id}:
+    parameters:
+      - *a4
+    patch:
+      summary: Ubah pemesan
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - alasan
+            example:
+              area: Sidoarjo
+              aktif: false
+              alasan: Pindah area
+      responses:
+        "200":
+          description: Pemesan diperbarui
+          content:
+            application/json:
+              example:
+                data:
+                  id: …uuid
+                  kode: "2099"
+                  nama: Kedai Uji
+                  area: Sidoarjo
+                  tipe: mitra
+                  aktif: false
+        "400": *a1
+        "401": *a1
+        "404": *a1
+        "409": *a1
+  /api/v1/bahan:
+    get:
+      summary: Daftar bahan
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Daftar bahan dan cara penanganan
+          content:
+            application/json:
+              example:
+                data:
+                  - id: …uuid
+                    nama: Jahe merah
+                    cara: giling
+        "401": *a1
   /api/v1/produk/{id}/resep:
     parameters:
       - *a4
@@ -226,7 +322,7 @@ paths:
         - session: []
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Resep produk
           content:
             application/json:
               example:
@@ -244,9 +340,8 @@ paths:
                       cara: luar
                   totalGiling: 4
                   totalLuar: 1
-        "400": *a1
         "401": *a1
-        "501": *a2
+        "404": *a1
     put:
       summary: Ubah resep
       security:
@@ -257,6 +352,9 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - bahan
+                - alasan
             example:
               bahan:
                 - bahanId: …
@@ -267,14 +365,14 @@ paths:
               alasan: Ganti komposisi
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Resep diperbarui
           content:
             application/json:
               example:
                 data: *a5
         "400": *a1
         "401": *a1
-        "501": *a2
+        "404": *a1
   /api/v1/unggahan:
     post:
       summary: Unggah riwayat pesanan
@@ -311,7 +409,14 @@ paths:
         "401": *a1
         "413": *a1
         "422": *a1
-        "501": *a2
+        "501": &a2
+          description: Fitur ini belum dibuat.
+          content:
+            application/json:
+              example:
+                error:
+                  code: NOT_IMPLEMENTED
+                  message: Fitur ini belum dibuat.
       requestBody:
         required: true
         content:
