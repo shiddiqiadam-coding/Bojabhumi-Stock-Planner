@@ -6,61 +6,70 @@ import { ReasonDialog } from '../../shared/ui/ReasonDialog.jsx';
 import { Skeleton } from '../../shared/ui/Skeleton.jsx';
 import { toast } from '../../shared/ui/Toaster.jsx';
 import { MASTER_COPY } from './master.copy.js';
+import {
+  EMPTY_PRODUK,
+  produkCellStyle,
+  produkFormGridStyle,
+  produkNumCellStyle,
+  produkTableStyle,
+  produkTableWrapStyle,
+} from './master.styles.js';
 import { useCreateProduk, useProdukList, useUpdateProduk } from './masterApi.js';
 
-const EMPTY_PRODUK = { id: '', nama: '', jenis: 'sachet', harga: '' };
-
 function ProdukTable({ rows, onEdit }) {
+  const nameStyle = { ...produkCellStyle, whiteSpace: 'normal' };
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Kode</th>
-          <th>Nama</th>
-          <th>Jenis</th>
-          <th>Harga</th>
-          <th>Aksi</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td>{row.id}</td>
-            <td>{row.nama}</td>
-            <td>{row.jenis}</td>
-            <td>Rp {Number(row.harga).toLocaleString('id-ID')}</td>
-            <td>
-              <button
-                type="button"
-                onClick={() => onEdit({ id: row.id, nama: row.nama, harga: String(row.harga) })}
-              >
-                Ubah harga
-              </button>
-            </td>
+    <div style={produkTableWrapStyle}>
+      <table style={produkTableStyle}>
+        <thead>
+          <tr>
+            <th style={produkCellStyle}>Kode</th>
+            <th style={nameStyle}>Nama</th>
+            <th style={produkCellStyle}>Jenis</th>
+            <th style={produkNumCellStyle}>Harga</th>
+            <th style={produkCellStyle}>Aksi</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td style={produkCellStyle}>{row.id}</td>
+              <td style={nameStyle}>{row.nama}</td>
+              <td style={produkCellStyle}>{row.jenis}</td>
+              <td style={produkNumCellStyle}>Rp {Number(row.harga).toLocaleString('id-ID')}</td>
+              <td style={produkCellStyle}>
+                <button
+                  type="button"
+                  onClick={() => onEdit({ id: row.id, nama: row.nama, harga: String(row.harga) })}
+                >
+                  Ubah harga
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function ProdukForm({ form, onChange, onSubmit, pending }) {
+  const field = (key, ariaLabel, placeholder, type = 'text') => (
+    <input
+      aria-label={ariaLabel}
+      type={type}
+      min={type === 'number' ? '0' : undefined}
+      placeholder={placeholder}
+      value={form[key]}
+      onChange={(event) => onChange(key, event.target.value)}
+      required
+    />
+  );
+
   return (
-    <form className="settings-grid" onSubmit={onSubmit}>
-      <input
-        aria-label="Kode produk"
-        placeholder="Kode"
-        value={form.id}
-        onChange={(event) => onChange('id', event.target.value)}
-        required
-      />
-      <input
-        aria-label="Nama produk"
-        placeholder="Nama"
-        value={form.nama}
-        onChange={(event) => onChange('nama', event.target.value)}
-        required
-      />
+    <form style={produkFormGridStyle} onSubmit={onSubmit}>
+      {field('id', 'Kode produk', 'Kode')}
+      {field('nama', 'Nama produk', 'Nama')}
       <select
         aria-label="Jenis produk"
         value={form.jenis}
@@ -69,15 +78,7 @@ function ProdukForm({ form, onChange, onSubmit, pending }) {
         <option value="sachet">sachet</option>
         <option value="kiloan">kiloan</option>
       </select>
-      <input
-        aria-label="Harga produk"
-        type="number"
-        min="0"
-        placeholder="Harga"
-        value={form.harga}
-        onChange={(event) => onChange('harga', event.target.value)}
-        required
-      />
+      {field('harga', 'Harga produk', 'Harga', 'number')}
       <button className="button-primary" type="submit" disabled={pending}>
         {MASTER_COPY.action}
       </button>
@@ -89,13 +90,15 @@ function EditHargaDialog({ editing, onChangeHarga, onConfirm, onCancel, pending 
   return (
     <>
       {editing && (
-        <input
-          aria-label="Harga baru"
-          type="number"
-          min="0"
-          value={editing.harga}
-          onChange={(event) => onChangeHarga(event.target.value)}
-        />
+        <div style={{ marginTop: '12px' }}>
+          <input
+            aria-label="Harga baru"
+            type="number"
+            min="0"
+            value={editing.harga}
+            onChange={(event) => onChangeHarga(event.target.value)}
+          />
+        </div>
       )}
       <ReasonDialog
         open={Boolean(editing)}
@@ -116,9 +119,7 @@ export function ProdukSection() {
   const [form, setForm] = useState(EMPTY_PRODUK);
   const [editing, setEditing] = useState(null);
 
-  function updateField(field, value) {
-    setForm((current) => ({ ...current, [field]: value }));
-  }
+  const updateField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   async function handleAdd(event) {
     event.preventDefault();

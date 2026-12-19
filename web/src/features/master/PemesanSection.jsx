@@ -9,36 +9,66 @@ import { useCreatePemesan, usePemesanList } from './masterApi.js';
 
 const EMPTY_FORM = { kode: '', nama: '', area: '', tipe: 'mitra' };
 
+const tableWrapStyle = {
+  width: '100%',
+  overflowX: 'auto',
+  maxHeight: '320px',
+  overflowY: 'auto',
+  marginBottom: '12px',
+};
+
+const tableStyle = {
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: '0.9rem',
+};
+
+const cellStyle = {
+  padding: '8px 12px',
+  textAlign: 'left',
+  borderBottom: '1px solid rgba(148, 163, 184, 0.25)',
+  whiteSpace: 'nowrap',
+};
+
+const formGridStyle = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+  gap: '10px',
+  alignItems: 'center',
+};
+
 function PemesanTable({ rows }) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Kode</th>
-          <th>Nama</th>
-          <th>Area</th>
-          <th>Tipe</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td>{row.kode}</td>
-            <td>{row.nama}</td>
-            <td>{row.area}</td>
-            <td>{row.tipe}</td>
-            <td>{row.aktif ? 'Aktif' : 'Nonaktif'}</td>
+    <div style={tableWrapStyle}>
+      <table style={tableStyle}>
+        <thead>
+          <tr>
+            <th style={cellStyle}>Kode</th>
+            <th style={{ ...cellStyle, whiteSpace: 'normal' }}>Nama</th>
+            <th style={cellStyle}>Area</th>
+            <th style={cellStyle}>Tipe</th>
+            <th style={cellStyle}>Status</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td style={cellStyle}>{row.kode}</td>
+              <td style={{ ...cellStyle, whiteSpace: 'normal' }}>{row.nama}</td>
+              <td style={cellStyle}>{row.area}</td>
+              <td style={cellStyle}>{row.tipe}</td>
+              <td style={cellStyle}>{row.aktif ? 'Aktif' : 'Nonaktif'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function PemesanForm({ form, onChange, onSubmit, pending }) {
   return (
-    <form className="settings-grid" onSubmit={onSubmit}>
+    <form style={formGridStyle} onSubmit={onSubmit}>
       <input
         aria-label="Kode pemesan"
         placeholder="Kode"
