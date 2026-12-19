@@ -1,26 +1,41 @@
+const GRAM_SCALE = 10000;
+
 function pickProses(source) {
-  return source?.proses ?? source?.cara;
+  if (!source) return undefined;
+  return source.proses ?? source.cara;
 }
 
 function resolveProses(row, bahanMap) {
-  return pickProses(row) ?? pickProses(bahanMap.get(row?.bahanId));
+  const fromRow = pickProses(row);
+  if (fromRow) return fromRow;
+  const bahanId = row ? row.bahanId : '';
+  return pickProses(bahanMap.get(bahanId));
 }
 
-export function normalizeResepRows(resepData) {
-  let raw = null;
-  if (Array.isArray(resepData)) {
-    raw = resepData;
-  } else if (Array.isArray(resepData?.bahan)) {
-    raw = resepData.bahan;
-  } else if (Array.isArray(resepData?.items)) {
-    raw = resepData.items;
-  }
-  if (!raw) return null;
-  return raw.map((row) => ({
+function roundGram(value) {
+  return Math.round(value * GRAM_SCALE) / GRAM_SCALE;
+}
+
+function pickRawRows(resepData) {
+  if (Array.isArray(resepData)) return resepData;
+  if (Array.isArray(resepData?.bahan)) return resepData.bahan;
+  if (Array.isArray(resepData?.items)) return resepData.items;
+  return null;
+}
+
+function mapSingleRow(row, rowIndex) {
+  return {
+    rowKey: `row-${rowIndex}`,
     bahanId: row.bahanId ?? row.bahan_id ?? row.id ?? '',
     proses: pickProses(row),
     jumlah: row.jumlah ?? row.gram ?? 0,
-  }));
+  };
+}
+
+export function normalizeResepRows(resepData) {
+  const raw = pickRawRows(resepData);
+  if (!raw) return null;
+  return raw.map((row, rowIndex) => mapSingleRow(row, rowIndex));
 }
 
 export function buildBahanMap(bahanList) {
@@ -39,9 +54,27 @@ export function sumResepTotals(items, bahanMap) {
     const jumlah = Number(row.jumlah || 0);
     if (proses === 'giling') {
       giling += jumlah;
-    } else {
+    } else if (proses === 'luar') {
       luar += jumlah;
     }
   }
-  return { giling, luar };
+  return { giling: roundGram(giling), luar: roundGram(luar) };
+}
+
+function checkResepRow(row, seenIds) {
+  if (!row.bahanId) return 'Pilih bahan untuk semua baris resep.';
+  if (seenIds.has(row.bahanId)) return 'Ada bahan duplikat di resep.';
+  const jumlah = Number(row.jumlah);
+  if (!Number.isFinite(jumlah) || jumlah <= 0) return 'Jumlah setiap bahan harus lebih dari 0.';
+  return '';
+}
+
+export function validateResepItems(items) {
+  const seenIds = new Set();
+  for (const row of items) {
+    const message = checkResepRow(row, seenIds);
+    if (message) return message;
+    seenIds.add(row.bahanId);
+  }
+  return '';
 }

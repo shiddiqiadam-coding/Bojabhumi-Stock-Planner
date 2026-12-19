@@ -72,8 +72,11 @@ export function useReplaceResep() {
     mutationFn: async ({ produkId, bahan, alasan }) =>
       (await httpClient.put(`/produk/${encodeURIComponent(produkId)}/resep`, { bahan, alasan }))
         .data.data,
-    onSuccess: (saved) => {
-      queryClient.setQueryData(['resep', saved.produkId], saved);
+    onSuccess: (saved, variables) => {
+      const targetId = saved?.produkId ?? variables?.produkId;
+      if (targetId && saved) {
+        queryClient.setQueryData(['resep', targetId], saved);
+      }
       queryClient.invalidateQueries({ queryKey: ['bahan'] });
     },
   });
