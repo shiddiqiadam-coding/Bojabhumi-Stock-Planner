@@ -53,7 +53,7 @@ function ResepEditorCard(props) {
         {produkList.map((produk) => <option key={produk.id} value={produk.id}>{produk.nama}</option>)}
       </select>
       <div style={resepMetaStyle}>
-        <span>Produk aktif: {produkAktif?.nama ?? '-'}</span><span>Satuan: gram/sachet</span>
+        <span>Produk aktif: {produkAktif ? produkAktif.nama : '-'}</span><span>Satuan: gram/sachet</span>
       </div>
       <p style={resepHintStyle}>
         Angka di kolom jumlah adalah takaran bahan per sachet (dalam gram). Gunakan titik untuk desimal (contoh: 1.5).
@@ -78,6 +78,10 @@ function useResepEditorState({ produkList, bahanList, produkId, resepData, repla
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
+    if (!produkId && produkList.length) setHydratedId('');
+  }, [produkId, produkList]);
+
+  useEffect(() => {
     if (!produkId || hydratedId === produkId) return;
     const rows = normalizeResepRows(resepData);
     if (!rows) return;
@@ -93,11 +97,11 @@ function useResepEditorState({ produkList, bahanList, produkId, resepData, repla
   const onBahan = (rowIndex, bahanId) =>
     mapRows(rowIndex, { bahanId, proses: bahanMap.get(bahanId)?.proses });
   const onJumlah = (rowIndex, jumlah) => mapRows(rowIndex, { jumlah });
-  const onHapus = (rowIndex) => setItems((prev) => prev.filter((_, rowIdx) => rowIdx !== rowIndex));
+  const onHapus = (rowIndex) => setItems((prev) => prev.filter((entry, rowIdx) => rowIdx !== rowIndex && entry));
   const onAdd = () => {
     const first = bahanList[0];
     setHydratedId(produkId);
-    setItems((prev) => [...prev, { bahanId: first?.id ?? '', proses: first?.proses ?? 'giling', jumlah: 0 }]);
+    setItems((prev) => [...prev, { bahanId: first ? first.id : '', proses: first?.proses ?? 'giling', jumlah: 0 }]);
   };
 
   async function onConfirmSave(alasan) {
@@ -116,11 +120,13 @@ function useResepEditorState({ produkList, bahanList, produkId, resepData, repla
 
 function ResepPanelContent({ queries, activeId, setSelectedId, replaceResep }) {
   const { produkQuery, bahanQuery, resepQuery } = queries;
-  const produkList = produkQuery.data ?? [];
-  const bahanList = bahanQuery.data ?? [];
-  const state = useResepEditorState({ produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep });
+  const produkList = produkQuery.data || [];
+  const bahanList = bahanQuery.data || [];
+  const state = useResepEditorState({
+    produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep,
+  });
   const isPending = produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending;
-  const error = produkQuery.error ?? bahanQuery.error ?? resepQuery.error;
+  const queryError = produkQuery.error || bahanQuery.error || resepQuery.error;
   const retryAll = () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); };
   const produkAktif = produkList.find((entry) => entry.id === activeId);
 
@@ -128,8 +134,8 @@ function ResepPanelContent({ queries, activeId, setSelectedId, replaceResep }) {
     <>
       <FeatureSection title={MASTER_COPY.resep}>
         {isPending && <Skeleton />}
-        {error && <InlineError message={toApiError(error).message} onRetry={retryAll} />}
-        {!isPending && !error && (
+        {queryError && <InlineError message={toApiError(queryError).message} onRetry={retryAll} />}
+        {!isPending && !queryError && (
           <ResepEditorCard produkList={produkList} produkId={activeId} bahanList={bahanList} items={state.items}
             totals={state.totals} produkAktif={produkAktif} isSaving={replaceResep.isPending}
             onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
@@ -137,7 +143,9 @@ function ResepPanelContent({ queries, activeId, setSelectedId, replaceResep }) {
             onOpenSave={() => state.setDialogOpen(true)} />
         )}
       </FeatureSection>
-      <FeatureSection title={MASTER_COPY.alur}><div className="card"><p>Perubahan resep berlaku untuk perhitungan berikutnya.</p></div></FeatureSection>
+      <FeatureSection title={MASTER_COPY.alur}>
+        <div className="card"><p>Perubahan resep berlaku untuk perhitungan berikutnya.</p></div>
+      </FeatureSection>
       <ReasonDialog open={state.dialogOpen} title="Simpan resep" description="Alasan perubahan resep wajib diisi."
         onConfirm={state.onConfirmSave} onCancel={() => state.setDialogOpen(false)} pending={replaceResep.isPending} />
     </>
@@ -149,7 +157,8 @@ export function ResepPanel() {
   const bahanQuery = useBahanList();
   const replaceResep = useReplaceResep();
   const [selectedId, setSelectedId] = useState('');
-  const activeId = selectedId || produkQuery.data?.[0]?.id || '';
+  const firstProdukId = produkQuery.data?.[0]?.id || '';
+  const activeId = selectedId || firstProdukId;
   const resepQuery = useResep(activeId);
 
   return (
