@@ -72,31 +72,28 @@ function ResepEditorCard(props) {
   );
 }
 
-function useResepEditorState(produkList, bahanList, resepQuery, replaceResep) {
-  const [produkId, setProdukId] = useState('');
+function useResepEditorState({ produkList, bahanList, produkId, resepData, replaceResep }) {
   const [items, setItems] = useState([]);
   const [hydratedId, setHydratedId] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (!produkId && produkList.length) setProdukId(produkList[0].id);
-  }, [produkId, produkList]);
-
-  useEffect(() => {
     if (!produkId || hydratedId === produkId) return;
-    const rows = normalizeResepRows(resepQuery.data);
+    const rows = normalizeResepRows(resepData);
     if (!rows) return;
     setItems(rows);
     setHydratedId(produkId);
-  }, [produkId, resepQuery.data, hydratedId]);
+  }, [produkId, resepData, hydratedId]);
 
   const bahanMap = useMemo(() => buildBahanMap(bahanList), [bahanList]);
   const totals = useMemo(() => sumResepTotals(items, bahanMap), [items, bahanMap]);
-  const mapRows = (rowIndex, patch) => setItems((prev) => prev.map((row, idx) => (idx === rowIndex ? { ...row, ...patch } : row)));
+  const mapRows = (targetIndex, patch) =>
+    setItems((prev) => prev.map((row, idx) => (idx === targetIndex ? { ...row, ...patch } : row)));
 
-  const onBahan = (rowIndex, bahanId) => mapRows(rowIndex, { bahanId, proses: bahanMap.get(bahanId)?.proses });
+  const onBahan = (rowIndex, bahanId) =>
+    mapRows(rowIndex, { bahanId, proses: bahanMap.get(bahanId)?.proses });
   const onJumlah = (rowIndex, jumlah) => mapRows(rowIndex, { jumlah });
-  const onHapus = (rowIndex) => setItems((prev) => prev.filter((_, idx) => idx !== rowIndex));
+  const onHapus = (rowIndex) => setItems((prev) => prev.filter((_, rowIdx) => rowIdx !== rowIndex));
   const onAdd = () => {
     const first = bahanList[0];
     setHydratedId(produkId);
@@ -105,28 +102,27 @@ function useResepEditorState(produkList, bahanList, resepQuery, replaceResep) {
 
   async function onConfirmSave(alasan) {
     try {
-      await replaceResep.mutateAsync({ produkId, bahan: items.map((row) => ({ bahanId: row.bahanId, jumlah: Number(row.jumlah || 0) })), alasan });
+      const bahan = items.map((row) => ({ bahanId: row.bahanId, jumlah: Number(row.jumlah || 0) }));
+      await replaceResep.mutateAsync({ produkId, bahan, alasan });
       setDialogOpen(false);
       toast.success('Resep disimpan.');
-    } catch (err) { toast.error(toApiError(err).message); }
+    } catch (err) {
+      toast.error(toApiError(err).message);
+    }
   }
 
-  return { produkId, setProdukId, items, hydratedId, setHydratedId, dialogOpen, setDialogOpen, totals, onBahan, onJumlah, onHapus, onAdd, onConfirmSave };
+  return { items, setHydratedId, dialogOpen, setDialogOpen, totals, onBahan, onJumlah, onHapus, onAdd, onConfirmSave };
 }
 
-export function ResepPanel() {
-  const produkQuery = useProdukList();
-  const bahanQuery = useBahanList();
-  const replaceResep = useReplaceResep();
+function ResepPanelContent({ queries, activeId, setSelectedId, replaceResep }) {
+  const { produkQuery, bahanQuery, resepQuery } = queries;
   const produkList = produkQuery.data ?? [];
   const bahanList = bahanQuery.data ?? [];
-  const [selectedId, setSelectedId] = useState('');
-  const activeId = selectedId || produkList[0]?.id || '';
-  const resepQuery = useResep(activeId);
-  const state = useResepEditorState(produkList, bahanList, resepQuery, replaceResep);
+  const state = useResepEditorState({ produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep });
   const isPending = produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending;
-  const error = produkQuery.error || bahanQuery.error || resepQuery.error;
+  const error = produkQuery.error ?? bahanQuery.error ?? resepQuery.error;
   const retryAll = () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); };
+  const produkAktif = produkList.find((entry) => entry.id === activeId);
 
   return (
     <>
@@ -135,8 +131,8 @@ export function ResepPanel() {
         {error && <InlineError message={toApiError(error).message} onRetry={retryAll} />}
         {!isPending && !error && (
           <ResepEditorCard produkList={produkList} produkId={activeId} bahanList={bahanList} items={state.items}
-            totals={state.totals} produkAktif={produkList.find((entry) => entry.id === activeId)}
-            isSaving={replaceResep.isPending} onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
+            totals={state.totals} produkAktif={produkAktif} isSaving={replaceResep.isPending}
+            onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
             onAdd={state.onAdd} onBahan={state.onBahan} onJumlah={state.onJumlah} onHapus={state.onHapus}
             onOpenSave={() => state.setDialogOpen(true)} />
         )}
@@ -145,5 +141,23 @@ export function ResepPanel() {
       <ReasonDialog open={state.dialogOpen} title="Simpan resep" description="Alasan perubahan resep wajib diisi."
         onConfirm={state.onConfirmSave} onCancel={() => state.setDialogOpen(false)} pending={replaceResep.isPending} />
     </>
+  );
+}
+
+export function ResepPanel() {
+  const produkQuery = useProdukList();
+  const bahanQuery = useBahanList();
+  const replaceResep = useReplaceResep();
+  const [selectedId, setSelectedId] = useState('');
+  const activeId = selectedId || produkQuery.data?.[0]?.id || '';
+  const resepQuery = useResep(activeId);
+
+  return (
+    <ResepPanelContent
+      queries={{ produkQuery, bahanQuery, resepQuery }}
+      activeId={activeId}
+      setSelectedId={setSelectedId}
+      replaceResep={replaceResep}
+    />
   );
 }
