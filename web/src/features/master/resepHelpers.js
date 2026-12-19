@@ -1,3 +1,11 @@
+function pickProses(source) {
+  return source?.proses ?? source?.cara;
+}
+
+function resolveProses(row, bahanMap) {
+  return pickProses(row) ?? pickProses(bahanMap.get(row?.bahanId));
+}
+
 export function normalizeResepRows(resepData) {
   let raw = null;
   if (Array.isArray(resepData)) {
@@ -7,12 +15,10 @@ export function normalizeResepRows(resepData) {
   } else if (Array.isArray(resepData?.items)) {
     raw = resepData.items;
   }
-
   if (!raw) return null;
-
   return raw.map((row) => ({
     bahanId: row.bahanId ?? row.bahan_id ?? row.id ?? '',
-    proses: row.proses,
+    proses: pickProses(row),
     jumlah: row.jumlah ?? row.gram ?? 0,
   }));
 }
@@ -28,9 +34,8 @@ export function buildBahanMap(bahanList) {
 export function sumResepTotals(items, bahanMap) {
   let giling = 0;
   let luar = 0;
-
   for (const row of items) {
-    const proses = row.proses ?? bahanMap.get(row.bahanId)?.proses;
+    const proses = resolveProses(row, bahanMap);
     const jumlah = Number(row.jumlah || 0);
     if (proses === 'giling') {
       giling += jumlah;
@@ -38,6 +43,5 @@ export function sumResepTotals(items, bahanMap) {
       luar += jumlah;
     }
   }
-
   return { giling, luar };
 }

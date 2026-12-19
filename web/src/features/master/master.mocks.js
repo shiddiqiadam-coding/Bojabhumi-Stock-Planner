@@ -4,7 +4,6 @@ const STATUS_201 = 201;
 const HARGA_REMPAH_PAGI = 2000;
 const TOTAL_GILING_MOCK = 1.6;
 const TOTAL_LUAR_MOCK = 1;
-
 const BASE_PRODUK = {
   id: 'AL',
   nama: 'Rempah Pagi',
@@ -12,7 +11,6 @@ const BASE_PRODUK = {
   harga: HARGA_REMPAH_PAGI,
   aktif: true,
 };
-
 const BASE_RESEP = {
   produkId: 'AL',
   satuan: 'gram/sachet',
@@ -36,7 +34,17 @@ export const masterMocks = [
   }),
   http.get('/api/v1/pemesan', () =>
     HttpResponse.json({
-      data: [{ id: '00000000-0000-4000-8000-000000000001', kode: '2052', nama: 'Kedai Purnama', area: 'Palembang', tipe: 'mitra', aktif: true }],
+      data: [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          kode: '2052',
+          nama: 'Kedai Purnama',
+          area: 'Palembang',
+          tipe: 'mitra',
+          tujuanOngkirId: 31555,
+          aktif: true,
+        },
+      ],
     }),
   ),
   http.post('/api/v1/pemesan', async ({ request }) => {

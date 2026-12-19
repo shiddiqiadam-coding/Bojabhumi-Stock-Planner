@@ -95,14 +95,18 @@ function useResepEditorState({ produkList, bahanList, produkId, resepData, repla
   const mapRows = (targetIndex, patch) =>
     setItems((prev) => prev.map((row, idx) => (idx === targetIndex ? { ...row, ...patch } : row)));
 
-  const onBahan = (rowIndex, bahanId) =>
-    mapRows(rowIndex, { bahanId, proses: bahanMap.get(bahanId)?.proses });
+  const onBahan = (rowIndex, bahanId) => {
+    const bahan = bahanMap.get(bahanId);
+    mapRows(rowIndex, { bahanId, proses: bahan?.proses ?? bahan?.cara });
+  };
   const onJumlah = (rowIndex, jumlah) => mapRows(rowIndex, { jumlah });
-  const onHapus = (rowIndex) => setItems((prev) => prev.filter((entry, rowIdx) => rowIdx !== rowIndex && entry));
+  const onHapus = (rowIndex) =>
+    setItems((prev) => prev.filter((unusedRow, rowIdx) => rowIdx !== rowIndex && unusedRow));
   const onAdd = () => {
     const first = bahanList[0];
+    const proses = first?.proses ?? first?.cara ?? 'giling';
     setHydratedId(produkId);
-    setItems((prev) => [...prev, { bahanId: first ? first.id : '', proses: first?.proses ?? 'giling', jumlah: 0 }]);
+    setItems((prev) => [...prev, { bahanId: first ? first.id : '', proses, jumlah: 0 }]);
   };
 
   async function onConfirmSave(alasan) {
