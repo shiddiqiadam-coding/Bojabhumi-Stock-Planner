@@ -144,27 +144,37 @@ function ResepPanelContent({ view, state, onSelect, replaceResep }) {
   );
 }
 
+function buildPanelView({ produkQuery, bahanQuery, resepQuery, produkId }) {
+  const produkList = produkQuery.data ?? [];
+  const bahanList = bahanQuery.data ?? [];
+  const errors = [produkQuery.error, bahanQuery.error, resepQuery.error].filter(Boolean);
+  const firstError = errors[0];
+  return {
+    isPending: produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending,
+    errorMessage: firstError ? toApiError(firstError).message : '',
+    onRetry: () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); },
+    produkList,
+    bahanList,
+    produkAktif: produkList.find((entry) => entry.id === produkId),
+  };
+}
+
 export function ResepPanel() {
   const produkQuery = useProdukList();
   const bahanQuery = useBahanList();
   const replaceResep = useReplaceResep();
   const [selectedId, setSelectedId] = useState('');
-  const produkList = produkQuery.data ?? [];
-  const bahanList = bahanQuery.data ?? [];
-  const activeId = selectedId || produkList[0]?.id || '';
+  const activeId = selectedId || produkQuery.data?.[0]?.id || '';
   const resepQuery = useResep(activeId);
-  const state = useResepEditorState({ produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep });
-  const rawError = produkQuery.error ?? bahanQuery.error ?? resepQuery.error;
-  const view = {
-    isPending: produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending,
-    errorMessage: rawError ? toApiError(rawError).message : '',
-    onRetry: () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); },
-    produkList, produkId: activeId, bahanList, produkAktif: produkList.find((entry) => entry.id === activeId),
-  };
+  const view = buildPanelView({ produkQuery, bahanQuery, resepQuery, produkId: activeId });
+  const state = useResepEditorState({
+    produkList: view.produkList, bahanList: view.bahanList, produkId: activeId,
+    resepData: resepQuery.data, replaceResep,
+  });
 
   return (
     <ResepPanelContent
-      view={view}
+      view={{ ...view, produkId: activeId }}
       state={state}
       onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
       replaceResep={replaceResep}
