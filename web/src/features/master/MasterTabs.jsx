@@ -46,6 +46,7 @@ function ResepRowsSection({ bahanList, items, onBahan, onJumlah, onHapus }) {
 
 function ResepEditorCard(props) {
   const { produkList, produkId, produkAktif, totals, isSaving, onSelect, onAdd, onOpenSave } = props;
+  const activeName = produkAktif ? produkAktif.nama : '-';
   return (
     <div className="card" style={resepCardStyle}>
       <select aria-label="Pilih produk" style={resepControlStyle} value={produkId}
@@ -53,7 +54,7 @@ function ResepEditorCard(props) {
         {produkList.map((produk) => <option key={produk.id} value={produk.id}>{produk.nama}</option>)}
       </select>
       <div style={resepMetaStyle}>
-        <span>Produk aktif: {produkAktif ? produkAktif.nama : '-'}</span><span>Satuan: gram/sachet</span>
+        <span>Produk aktif: {activeName}</span><span>Satuan: gram/sachet</span>
       </div>
       <p style={resepHintStyle}>
         Angka di kolom jumlah adalah takaran bahan per sachet (dalam gram). Gunakan titik untuk desimal (contoh: 1.5).
@@ -118,30 +119,21 @@ function useResepEditorState({ produkList, bahanList, produkId, resepData, repla
   return { items, setHydratedId, dialogOpen, setDialogOpen, totals, onBahan, onJumlah, onHapus, onAdd, onConfirmSave };
 }
 
-function ResepPanelContent({ queries, activeId, setSelectedId, replaceResep }) {
-  const { produkQuery, bahanQuery, resepQuery } = queries;
-  const produkList = produkQuery.data || [];
-  const bahanList = bahanQuery.data || [];
-  const state = useResepEditorState({
-    produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep,
-  });
-  const isPending = produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending;
-  const queryError = produkQuery.error || bahanQuery.error || resepQuery.error;
-  const retryAll = () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); };
-  const produkAktif = produkList.find((entry) => entry.id === activeId);
+function ResepPanelContent({ view, state, onSelect, replaceResep }) {
+  const { isPending, errorMessage, onRetry, produkList, produkId, bahanList, produkAktif } = view;
+  const cardProps = {
+    produkList, produkId, bahanList, items: state.items, totals: state.totals,
+    produkAktif, isSaving: replaceResep.isPending, onSelect, onAdd: state.onAdd,
+    onBahan: state.onBahan, onJumlah: state.onJumlah, onHapus: state.onHapus,
+    onOpenSave: () => state.setDialogOpen(true),
+  };
 
   return (
     <>
       <FeatureSection title={MASTER_COPY.resep}>
         {isPending && <Skeleton />}
-        {queryError && <InlineError message={toApiError(queryError).message} onRetry={retryAll} />}
-        {!isPending && !queryError && (
-          <ResepEditorCard produkList={produkList} produkId={activeId} bahanList={bahanList} items={state.items}
-            totals={state.totals} produkAktif={produkAktif} isSaving={replaceResep.isPending}
-            onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
-            onAdd={state.onAdd} onBahan={state.onBahan} onJumlah={state.onJumlah} onHapus={state.onHapus}
-            onOpenSave={() => state.setDialogOpen(true)} />
-        )}
+        {errorMessage && <InlineError message={errorMessage} onRetry={onRetry} />}
+        {!isPending && !errorMessage && <ResepEditorCard {...cardProps} />}
       </FeatureSection>
       <FeatureSection title={MASTER_COPY.alur}>
         <div className="card"><p>Perubahan resep berlaku untuk perhitungan berikutnya.</p></div>
@@ -157,15 +149,24 @@ export function ResepPanel() {
   const bahanQuery = useBahanList();
   const replaceResep = useReplaceResep();
   const [selectedId, setSelectedId] = useState('');
-  const firstProdukId = produkQuery.data?.[0]?.id || '';
-  const activeId = selectedId || firstProdukId;
+  const produkList = produkQuery.data ?? [];
+  const bahanList = bahanQuery.data ?? [];
+  const activeId = selectedId || produkList[0]?.id || '';
   const resepQuery = useResep(activeId);
+  const state = useResepEditorState({ produkList, bahanList, produkId: activeId, resepData: resepQuery.data, replaceResep });
+  const rawError = produkQuery.error ?? bahanQuery.error ?? resepQuery.error;
+  const view = {
+    isPending: produkQuery.isPending || bahanQuery.isPending || resepQuery.isPending,
+    errorMessage: rawError ? toApiError(rawError).message : '',
+    onRetry: () => { produkQuery.refetch(); bahanQuery.refetch(); resepQuery.refetch(); },
+    produkList, produkId: activeId, bahanList, produkAktif: produkList.find((entry) => entry.id === activeId),
+  };
 
   return (
     <ResepPanelContent
-      queries={{ produkQuery, bahanQuery, resepQuery }}
-      activeId={activeId}
-      setSelectedId={setSelectedId}
+      view={view}
+      state={state}
+      onSelect={(nextId) => { setSelectedId(nextId); state.setHydratedId(''); }}
       replaceResep={replaceResep}
     />
   );
