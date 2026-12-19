@@ -53,23 +53,31 @@ function ProdukTable({ rows, onEdit }) {
   );
 }
 
-function ProdukForm({ form, onChange, onSubmit, pending }) {
-  const field = (key, ariaLabel, placeholder, type = 'text') => (
+function ProdukInput({ cfg, value, onChange }) {
+  return (
     <input
-      aria-label={ariaLabel}
-      type={type}
-      min={type === 'number' ? '0' : undefined}
-      placeholder={placeholder}
-      value={form[key]}
-      onChange={(event) => onChange(key, event.target.value)}
+      aria-label={cfg.label}
+      type={cfg.type ?? 'text'}
+      min={cfg.type === 'number' ? '0' : undefined}
+      placeholder={cfg.placeholder}
+      value={value}
+      onChange={(event) => onChange(cfg.key, event.target.value)}
       required
     />
   );
+}
+
+function ProdukForm({ form, onChange, onSubmit, pending }) {
+  const fields = [
+    { key: 'id', label: 'Kode produk', placeholder: 'Kode' },
+    { key: 'nama', label: 'Nama produk', placeholder: 'Nama' },
+    { key: 'harga', label: 'Harga produk', placeholder: 'Harga', type: 'number' },
+  ];
 
   return (
     <form style={produkFormGridStyle} onSubmit={onSubmit}>
-      {field('id', 'Kode produk', 'Kode')}
-      {field('nama', 'Nama produk', 'Nama')}
+      <ProdukInput cfg={fields[0]} value={form.id} onChange={onChange} />
+      <ProdukInput cfg={fields[1]} value={form.nama} onChange={onChange} />
       <select
         aria-label="Jenis produk"
         value={form.jenis}
@@ -78,7 +86,7 @@ function ProdukForm({ form, onChange, onSubmit, pending }) {
         <option value="sachet">sachet</option>
         <option value="kiloan">kiloan</option>
       </select>
-      {field('harga', 'Harga produk', 'Harga', 'number')}
+      <ProdukInput cfg={fields[2]} value={form.harga} onChange={onChange} />
       <button className="button-primary" type="submit" disabled={pending}>
         {MASTER_COPY.action}
       </button>
