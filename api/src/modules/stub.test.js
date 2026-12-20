@@ -24,7 +24,6 @@ const endpoints = [
   ['get', '/perkiraan/AL', null],
   ['post', '/perkiraan/refresh', null],
   ['get', '/saran-produksi', null],
-  ['post', '/hitung-produksi', { mulai: '2026-12-17', sachet: [{ produkId: 'AL', qty: 3000 }], kiloan: [] }],
   ['get', '/laporan/ringkasan', null],
   ['get', '/laporan/pola-pemesan', null],
   ['post', '/ai/tanya', { pertanyaan: 'Apa yang perlu dibuat?', halaman: 'beranda' }],

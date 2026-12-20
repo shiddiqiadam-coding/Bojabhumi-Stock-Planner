@@ -1,9 +1,13 @@
 import { Router } from 'express';
-import { stubBody } from '../../shared/stub.js';
-import { rencanaProduksi } from './hitung.schema.js';
+import { validateRencanaProduksi } from './hitung.schema.js';
+import { hitungProduksi } from './hitung.service.js';
 
-export function hitungRoutes() {
+export function hitungRoutes(db) {
   const router = Router();
-  router.post('/', stubBody(rencanaProduksi));
+  router.post('/', async (req, res) => {
+    const rencana = validateRencanaProduksi(req.body);
+    const hitungan = await hitungProduksi(db, rencana);
+    res.json({ data: hitungan });
+  });
   return router;
 }
