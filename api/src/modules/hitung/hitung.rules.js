@@ -12,8 +12,10 @@ const PERCENT_DIVISOR = 100;
 const MAX_SUSUT = 100;
 const CEIL_EPSILON = 1e-9;
 const VALID_CARA = new Set(['giling', 'luar']);
+const KEMASAN_PATTERN = /^kemasan\b/i;
 
 const isPositive = (num) => Number.isFinite(num) && num > 0;
+const isKemasanBahan = (bahan) => KEMASAN_PATTERN.test(bahan.nama.trim());
 
 function validatePengaturan(pengaturan) {
   assertRule(pengaturan && typeof pengaturan === 'object', 'INVALID_SETTING', 'Pengaturan produksi wajib diisi.');
@@ -65,59 +67,60 @@ function mergeEntry(merged, clean, fieldName) {
     return;
   }
   prev[fieldName] += clean.amount;
-  if (prev.resep.length === 0) {
-    prev.resep = clean.resep;
-  }
+  if (prev.resep.length === 0) prev.resep = clean.resep;
 }
 
 function normalizeEntries(entries, spec, missingRecipes) {
   assertRule(Array.isArray(entries), 'INVALID_INPUT', `Daftar ${spec.jenis} harus berupa array.`);
   const merged = new Map();
-  for (const entry of entries) {
-    mergeEntry(merged, checkEntry(entry, spec), spec.field);
-  }
+  for (const entry of entries) mergeEntry(merged, checkEntry(entry, spec), spec.field);
   const products = Array.from(merged.values());
   for (const product of products) {
-    if (product.resep.length === 0) {
-      missingRecipes.push(product);
-    } else {
-      checkResep(product);
-    }
+    if (product.resep.length === 0) missingRecipes.push(product);
+    else checkResep(product);
   }
   return products;
 }
 
-function addBahan(targetMap, bahan, extra) {
-  if (extra.amountKg === 0) {
-    return;
-  }
+function addEntryAmount(targetMap, bahan, extra) {
+  if (extra.amount === 0) return;
   const cleanName = bahan.nama.trim();
   const mapKey = bahan.bahanId || cleanName.toLowerCase();
   const current = targetMap.get(mapKey);
   if (current) {
-    current[extra.field] += extra.amountKg;
+    current[extra.field] += extra.amount;
     return;
   }
-  targetMap.set(mapKey, { nama: cleanName, [extra.field]: extra.amountKg });
+  targetMap.set(mapKey, { nama: cleanName, [extra.field]: extra.amount });
 }
 
-function addProductBahan(maps, product, factor) {
+function addProductBahan(maps, product, scale) {
+  let hasKemasan = false;
   for (const bahan of product.resep) {
-    const amountKg = factor * bahan.jumlah;
-    const isGiling = bahan.cara === 'giling';
-    addBahan(isGiling ? maps.gilingMap : maps.luarMap, bahan, { amountKg, field: isGiling ? 'bubukKg' : 'kg' });
+    if (isKemasanBahan(bahan)) {
+      hasKemasan = true;
+      addEntryAmount(maps.kemasanMap, bahan, { amount: scale.unit * bahan.jumlah, field: 'jumlah' });
+    } else {
+      const isGiling = bahan.cara === 'giling';
+      const target = isGiling ? maps.gilingMap : maps.luarMap;
+      addEntryAmount(target, bahan, { amount: scale.kgFactor * bahan.jumlah, field: isGiling ? 'bubukKg' : 'kg' });
+    }
   }
+  return hasKemasan;
 }
 
 function aggregateBahan(sachetList, kiloanList) {
-  const maps = { gilingMap: new Map(), luarMap: new Map() };
+  const maps = { gilingMap: new Map(), luarMap: new Map(), kemasanMap: new Map() };
   let totalSachet = 0;
   for (const product of sachetList) {
     totalSachet += product.qty;
-    addProductBahan(maps, product, product.qty / GRAMS_PER_KG);
+    const hasKemasan = addProductBahan(maps, product, { unit: product.qty, kgFactor: product.qty / GRAMS_PER_KG });
+    if (!hasKemasan) {
+      addEntryAmount(maps.kemasanMap, { nama: 'Sachet' }, { amount: product.qty, field: 'jumlah' });
+    }
   }
   for (const product of kiloanList) {
-    addProductBahan(maps, product, product.kg);
+    addProductBahan(maps, product, { unit: product.kg, kgFactor: product.kg });
   }
   return { ...maps, totalSachet };
 }
@@ -133,21 +136,27 @@ function buildGilingTotals(gilingMap, susutGiling) {
 }
 
 function assertNoMissingRecipes(missingRecipes) {
-  if (missingRecipes.length === 0) {
-    return;
-  }
+  if (missingRecipes.length === 0) return;
   const names = missingRecipes.map((row) => row.nama).join(', ');
   const produkTanpaResep = missingRecipes.map((row) => row.produkId);
   throw createRuleError('MISSING_RECIPE', `Resep ${names} belum diisi, bahan tidak bisa dihitung.`, { produkTanpaResep });
 }
 
 function computeOutputs(lists, config) {
-  const { gilingMap, luarMap, totalSachet } = aggregateBahan(lists.sachetList, lists.kiloanList);
+  const { gilingMap, luarMap, kemasanMap, totalSachet } = aggregateBahan(lists.sachetList, lists.kiloanList);
   const { gilingList, bubukKg, mentahKg } = buildGilingTotals(gilingMap, config.susutGiling);
   const hariGiling = mentahKg > 0 ? Math.ceil(mentahKg / config.gilingKgPerHari - CEIL_EPSILON) : 0;
   const hariKemas = totalSachet > 0 ? Math.ceil(totalSachet / config.kemasPerHari - CEIL_EPSILON) : 0;
-  const kemasanList = totalSachet > 0 ? [{ nama: 'Sachet', jumlah: totalSachet }] : [];
-  return { totalSachet, bubukKg, mentahKg, gilingList, luarList: Array.from(luarMap.values()), kemasanList, hariGiling, hariKemas };
+  return {
+    totalSachet,
+    bubukKg,
+    mentahKg,
+    gilingList,
+    luarList: Array.from(luarMap.values()),
+    kemasanList: Array.from(kemasanMap.values()),
+    hariGiling,
+    hariKemas,
+  };
 }
 
 function resolvePlanInputs(input = {}) {

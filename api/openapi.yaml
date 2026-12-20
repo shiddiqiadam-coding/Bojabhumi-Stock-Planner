@@ -647,6 +647,38 @@ paths:
           application/json:
             schema:
               type: object
+              properties:
+                mulai:
+                  type: string
+                  format: date
+                  nullable: true
+                sachet:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - produkId
+                      - qty
+                    properties:
+                      produkId:
+                        type: string
+                      qty:
+                        type: integer
+                        minimum: 1
+                kiloan:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - produkId
+                      - kg
+                    properties:
+                      produkId:
+                        type: string
+                      kg:
+                        type: number
+                        exclusiveMinimum: true
+                        minimum: 0
             example:
               mulai: 2026-12-17
               sachet:
@@ -654,28 +686,26 @@ paths:
                   qty: 3000
                 - produkId: AL
                   qty: 1500
-              kiloan:
-                - produkId: KJ
-                  kg: 4
+              kiloan: []
       responses:
         "200":
-          description: Respons setelah fitur selesai
+          description: Hasil perhitungan bahan, jadwal, peringatan, dan teks WhatsApp
           content:
             application/json:
               example:
                 data:
                   totalSachet: 4500
-                  bubukKg: 22
-                  mentahKg: 24.4
+                  bubukKg: 18
+                  mentahKg: 20
                   giling:
-                    - nama: Jahe merah
-                      bubukKg: 6
-                      mentahKg: 6.7
+                    - nama: Bahan giling contoh
+                      bubukKg: 18
+                      mentahKg: 20
                   luar:
-                    - nama: Kayu secang
-                      kg: 3
+                    - nama: Bahan luar contoh
+                      kg: 4.5
                   kemasan:
-                    - nama: Sachet
+                    - nama: Kemasan sachet
                       jumlah: 4500
                   jadwal:
                     hariGiling: 1
@@ -683,13 +713,46 @@ paths:
                     mulai: 2026-12-17
                     selesai: 2026-12-19
                     sampaiTujuan: 2027-01-02
-                  peringatan:
-                    - Rempah Pagi 3.000 melebihi saran (2.500); isi gudang bisa
-                      melewati masa simpan.
+                    hari:
+                      - tanggal: 2026-12-17
+                        kerja:
+                          - giling
+                      - tanggal: 2026-12-18
+                        kerja:
+                          - kemas
+                      - tanggal: 2026-12-19
+                        kerja:
+                          - kemas
+                  peringatan: []
+                  teksWa: |-
+                    *Rencana produksi 17–19 Des*
+                    • Rempah Pagi 4.500 sachet
+
+                    Bahan giling:
+                    • Bahan giling contoh: 18 kg bubuk (20 kg mentah)
+
+                    Bahan luar:
+                    • Bahan luar contoh: 4,5 kg
+
+                    Kemasan:
+                    • Kemasan sachet: 4.500
+
+                    Jadwal: giling 1 hari, kemas 2 hari
+                    Selesai: 19 Des
+                    Perkiraan sampai tujuan: 2 Jan
         "400": *a1
         "401": *a1
-        "409": *a1
-        "501": *a2
+        "409":
+          description: Produk yang dihitung belum memiliki resep
+          content:
+            application/json:
+              example:
+                error:
+                  code: CONFLICT
+                  message: Resep Raga Prima belum diisi, bahan tidak bisa dihitung.
+                  detail:
+                    produkTanpaResep:
+                      - RP
   /api/v1/laporan/ringkasan:
     get:
       summary: Ringkasan laporan

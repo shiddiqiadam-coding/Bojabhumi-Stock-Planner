@@ -161,4 +161,19 @@ describe('hitung.rules', () => {
     expect(() => calculateKebutuhanBahan({ pengaturan: { ...defaultPengaturan, susutGiling: 100 }, sachet: validSachet })).toThrow('Susut giling');
     expect(() => calculateKebutuhanBahan({ pengaturan: { ...defaultPengaturan, hariKerja: [] }, sachet: validSachet })).toThrow('Hari kerja');
   });
+
+  it('routes Kemasan sachet to kemasan only instead of luar and avoids duplicate Sachet', () => {
+    const kemasanResep = [
+      { nama: 'Jahe merah', cara: 'giling', jumlah: 5 },
+      { nama: 'Gula aren bubuk', cara: 'luar', jumlah: 2 },
+      { nama: 'Kemasan sachet', cara: 'luar', jumlah: 1 },
+    ];
+    const output = calculateKebutuhanBahan({
+      pengaturan: defaultPengaturan,
+      sachet: [makeSachet(1500, { resep: kemasanResep })],
+    });
+    expect(output.luar).toEqual([{ nama: 'Gula aren bubuk', [KILO_FIELD]: 3 }]);
+    expect(output.kemasan).toEqual([{ nama: 'Kemasan sachet', jumlah: 1500 }]);
+    expect(output.teksWa).toContain('• Kemasan sachet: 1.500');
+  });
 });
